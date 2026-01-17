@@ -1,6 +1,8 @@
 using MongoDB.Driver;
 using UserManagement.Repository;
 using UserManagement.Service;
+using UserManagement.Service.Validators;
+using UserManagement.Shared.DTOs;
 using UserManagement.Shared.Interfaces;
 using UserManagement.Shared.Entities;
 
@@ -17,8 +19,17 @@ builder.Services.AddSingleton<IMongoClient>(mongoClient);
 builder.Services.AddScoped<IMongoDatabase>(sp => 
     sp.GetRequiredService<IMongoClient>().GetDatabase(builder.Configuration["DatabaseName"] ?? "UserManagementDb"));
 
-// Dependency Injection
+// Dependency Injection - Repository
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+
+// Dependency Injection - Validators
+builder.Services.AddScoped<IValidator<UserRegisterDto>, NameValidator>();
+builder.Services.AddScoped<IValidator<UserRegisterDto>, AgeValidator>();
+builder.Services.AddScoped<IValidator<UserRegisterDto>, EmailUniquenessValidator>();
+builder.Services.AddScoped<IValidator<UserRegisterDto>, PhoneUniquenessValidator>();
+builder.Services.AddScoped<IValidator<UserRegisterDto>, PasswordValidator>();
+
+// Dependency Injection - Service
 builder.Services.AddScoped<IUserService, UserService>();
 
 var app = builder.Build();
