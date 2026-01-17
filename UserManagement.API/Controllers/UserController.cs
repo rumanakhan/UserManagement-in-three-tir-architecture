@@ -21,4 +21,11 @@ public class UserController : ControllerBase
         var result = await _userService.RegisterAsync(registerDto);
         return CreatedAtAction(nameof(Register), new { id = result.Id }, result);
     }
+
+    [HttpPut("profile/{id}")]
+    public async Task<ActionResult<UserResponseDto>> UpdateProfile(string id, UserUpdateDto updateDto)
+    {
+        var result = await _userService.UpdateAsync(id, updateDto);
+        return Ok(result);
+    }
 }

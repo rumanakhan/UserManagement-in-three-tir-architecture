@@ -23,11 +23,11 @@ builder.Services.AddScoped<IMongoDatabase>(sp =>
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 
 // Dependency Injection - Validators
-builder.Services.AddScoped<IValidator<UserRegisterDto>, NameValidator>();
-builder.Services.AddScoped<IValidator<UserRegisterDto>, AgeValidator>();
-builder.Services.AddScoped<IValidator<UserRegisterDto>, EmailUniquenessValidator>();
-builder.Services.AddScoped<IValidator<UserRegisterDto>, PhoneUniquenessValidator>();
-builder.Services.AddScoped<IValidator<UserRegisterDto>, PasswordValidator>();
+builder.Services.AddScoped<IValidator<IUserValidationData>, NameValidator>();
+builder.Services.AddScoped<IValidator<IUserValidationData>, AgeValidator>();
+builder.Services.AddScoped<IValidator<IUserValidationData>, EmailUniquenessValidator>();
+builder.Services.AddScoped<IValidator<IUserValidationData>, PhoneUniquenessValidator>();
+builder.Services.AddScoped<IValidator<IUserValidationData>, PasswordValidator>();
 
 // Dependency Injection - Service
 builder.Services.AddScoped<IUserService, UserService>();

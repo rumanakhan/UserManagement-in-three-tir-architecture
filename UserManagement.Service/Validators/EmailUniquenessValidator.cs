@@ -1,12 +1,10 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
-using UserManagement.Shared.DTOs;
 using UserManagement.Shared.Interfaces;
 
 namespace UserManagement.Service.Validators;
 
-public class EmailUniquenessValidator : IValidator<UserRegisterDto>
+public class EmailUniquenessValidator : IValidator<IUserValidationData>
 {
     private readonly IUserRepository _userRepository;
 
@@ -15,10 +13,9 @@ public class EmailUniquenessValidator : IValidator<UserRegisterDto>
         _userRepository = userRepository;
     }
 
-    public async Task ValidateAsync(UserRegisterDto value)
+    public async Task ValidateAsync(IUserValidationData value)
     {
-        if (string.IsNullOrWhiteSpace(value.Email))
-            throw new Exception("Email is required.");
+        if (string.IsNullOrWhiteSpace(value.Email)) return; // Skip if email is null (e.g. during update if it allowed null, but here we just don't run it for update)
 
         var normalizedEmail = value.Email.Trim().ToLower();
         var existingUser = await _userRepository.GetByEmailAsync(normalizedEmail);

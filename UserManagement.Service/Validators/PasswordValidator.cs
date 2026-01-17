@@ -1,17 +1,18 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using UserManagement.Shared.DTOs;
 using UserManagement.Shared.Interfaces;
 
 namespace UserManagement.Service.Validators;
 
-public class PasswordValidator : IValidator<UserRegisterDto>
+public class PasswordValidator : IValidator<IUserValidationData>
 {
-    public Task ValidateAsync(UserRegisterDto value)
+    public Task ValidateAsync(IUserValidationData value)
     {
+        if (string.IsNullOrWhiteSpace(value.Password)) return Task.CompletedTask;
+
         var password = value.Password;
-        if (string.IsNullOrWhiteSpace(password) || password.Length < 10)
+        if (password.Length < 10)
             throw new Exception("Password must be at least 10 characters.");
 
         bool hasUpper = password.Any(char.IsUpper);
@@ -22,9 +23,12 @@ public class PasswordValidator : IValidator<UserRegisterDto>
         if (!hasUpper || !hasLower || !hasDigit || !hasSpecial)
             throw new Exception("Password must include uppercase, lowercase, number, and special character.");
 
-        var emailPrefix = value.Email.Split('@')[0];
-        if (password.Contains(emailPrefix, StringComparison.OrdinalIgnoreCase))
-            throw new Exception("Password cannot contain email prefix.");
+        if (value.Email != null)
+        {
+            var emailPrefix = value.Email.Split('@')[0];
+            if (password.Contains(emailPrefix, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Password cannot contain email prefix.");
+        }
 
         if (!string.IsNullOrEmpty(value.PhoneNumber))
         {

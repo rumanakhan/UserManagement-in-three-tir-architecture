@@ -13,9 +13,9 @@ namespace UserManagement.Service;
 public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
-    private readonly IEnumerable<IValidator<UserRegisterDto>> _validators;
+    private readonly IEnumerable<IValidator<IUserValidationData>> _validators;
 
-    public UserService(IUserRepository userRepository, IEnumerable<IValidator<UserRegisterDto>> validators)
+    public UserService(IUserRepository userRepository, IEnumerable<IValidator<IUserValidationData>> validators)
     {
         _userRepository = userRepository;
         _validators = validators;
@@ -29,11 +29,11 @@ public class UserService : IUserService
             await validator.ValidateAsync(registerDto);
         }
 
-        // 2. Normalization for actual saving
+        // 2. Normalization
         var normalizedEmail = registerDto.Email.Trim().ToLower();
         var normalizedPhone = string.IsNullOrEmpty(registerDto.PhoneNumber) ? null : NormalizePhone(registerDto.PhoneNumber);
 
-        // 3. Create Entity & Hash Password
+        // 3. Create Entity
         var user = new ApplicationUser
         {
             DisplayName = registerDto.DisplayName ?? $"{registerDto.FirstName} {registerDto.LastName}",
@@ -49,6 +49,39 @@ public class UserService : IUserService
 
         await _userRepository.CreateAsync(user);
 
+        return MapToResponse(user);
+    }
+
+    public async Task<UserResponseDto> UpdateAsync(string userId, UserUpdateDto updateDto)
+    {
+        // 1. Fetch existing user
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null || user.IsDeleted)
+            throw new Exception("User not found.");
+
+        // 2. Set the UserId for validation context
+        updateDto.UserId = userId;
+
+        // 3. Run all applicable validators
+        foreach (var validator in _validators)
+        {
+            await validator.ValidateAsync(updateDto);
+        }
+
+        // 4. Update fields (preserving Email, Password, IsDeleted)
+        user.FirstName = updateDto.FirstName;
+        user.LastName = updateDto.LastName;
+        user.DisplayName = updateDto.DisplayName ?? $"{updateDto.FirstName} {updateDto.LastName}";
+        user.PhoneNumber = string.IsNullOrEmpty(updateDto.PhoneNumber) ? null : NormalizePhone(updateDto.PhoneNumber);
+        user.DateOfBirth = updateDto.DateOfBirth;
+
+        await _userRepository.UpdateAsync(userId, user);
+
+        return MapToResponse(user);
+    }
+
+    private UserResponseDto MapToResponse(ApplicationUser user)
+    {
         return new UserResponseDto
         {
             Id = user.Id!,

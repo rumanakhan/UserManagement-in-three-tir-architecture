@@ -1,12 +1,11 @@
 using System;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using UserManagement.Shared.DTOs;
 using UserManagement.Shared.Interfaces;
 
 namespace UserManagement.Service.Validators;
 
-public class PhoneUniquenessValidator : IValidator<UserRegisterDto>
+public class PhoneUniquenessValidator : IValidator<IUserValidationData>
 {
     private readonly IUserRepository _userRepository;
 
@@ -15,7 +14,7 @@ public class PhoneUniquenessValidator : IValidator<UserRegisterDto>
         _userRepository = userRepository;
     }
 
-    public async Task ValidateAsync(UserRegisterDto value)
+    public async Task ValidateAsync(IUserValidationData value)
     {
         if (string.IsNullOrEmpty(value.PhoneNumber)) return;
 
@@ -24,6 +23,10 @@ public class PhoneUniquenessValidator : IValidator<UserRegisterDto>
 
         if (existingUser != null)
         {
+            // If it's the same user, it's NOT a uniqueness violation
+            if (value.UserId != null && existingUser.Id == value.UserId)
+                return;
+
             if (existingUser.IsDeleted)
                 throw new Exception("Phone number associated with soft-deleted account.");
             

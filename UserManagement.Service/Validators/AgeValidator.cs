@@ -1,13 +1,12 @@
 using System;
 using System.Threading.Tasks;
-using UserManagement.Shared.DTOs;
 using UserManagement.Shared.Interfaces;
 
 namespace UserManagement.Service.Validators;
 
-public class AgeValidator : IValidator<UserRegisterDto>
+public class AgeValidator : IValidator<IUserValidationData>
 {
-    public Task ValidateAsync(UserRegisterDto value)
+    public Task ValidateAsync(IUserValidationData value)
     {
         if (!value.DateOfBirth.HasValue) return Task.CompletedTask;
 
