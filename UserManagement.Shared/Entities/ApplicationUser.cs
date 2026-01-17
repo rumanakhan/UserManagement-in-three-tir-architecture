@@ -18,5 +18,7 @@ public class ApplicationUser
     public DateTime? DateOfBirth { get; set; }
     public string PasswordHash { get; set; } = null!;
     public bool IsDeleted { get; set; } = false;
+    public UserRole Role { get; set; } = UserRole.NormalUser;
+    public UserStatus Status { get; set; } = UserStatus.Active;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

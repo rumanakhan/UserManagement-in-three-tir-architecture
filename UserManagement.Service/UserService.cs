@@ -14,11 +14,16 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IEnumerable<IValidator<IUserValidationData>> _validators;
+    private readonly IEmailService _emailService;
 
-    public UserService(IUserRepository userRepository, IEnumerable<IValidator<IUserValidationData>> validators)
+    public UserService(
+        IUserRepository userRepository, 
+        IEnumerable<IValidator<IUserValidationData>> validators,
+        IEmailService emailService)
     {
         _userRepository = userRepository;
         _validators = validators;
+        _emailService = emailService;
     }
 
     public async Task<UserResponseDto> RegisterAsync(UserRegisterDto registerDto)
@@ -44,31 +49,78 @@ public class UserService : IUserService
             DateOfBirth = registerDto.DateOfBirth,
             PasswordHash = BC.HashPassword(registerDto.Password),
             CreatedAt = DateTime.UtcNow,
-            IsDeleted = false
+            IsDeleted = false,
+            Role = UserRole.NormalUser,
+            Status = UserStatus.Active
         };
 
         await _userRepository.CreateAsync(user);
+
+        // 4. Send Welcome Email (Fail-safe)
+        _ = Task.Run(async () => 
+        {
+            try 
+            {
+                await _emailService.SendWelcomeEmailAsync(user.Email, user.DisplayName ?? user.FirstName);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Background email sending failed: {ex.Message}");
+            }
+        });
+
+        return MapToResponse(user);
+    }
+
+    public async Task<UserResponseDto> AdminCreateUserAsync(AdminCreateUserDto adminDto)
+    {
+        // 1. Run all validators
+        foreach (var validator in _validators)
+        {
+            await validator.ValidateAsync(adminDto);
+        }
+
+        // 2. Normalization
+        var normalizedEmail = adminDto.Email.Trim().ToLower();
+        var normalizedPhone = string.IsNullOrEmpty(adminDto.PhoneNumber) ? null : NormalizePhone(adminDto.PhoneNumber);
+
+        // 3. Create Entity (with admin-specified role/status)
+        var user = new ApplicationUser
+        {
+            DisplayName = adminDto.DisplayName ?? $"{adminDto.FirstName} {adminDto.LastName}",
+            Email = normalizedEmail,
+            PhoneNumber = normalizedPhone,
+            FirstName = adminDto.FirstName,
+            LastName = adminDto.LastName,
+            DateOfBirth = adminDto.DateOfBirth,
+            PasswordHash = BC.HashPassword(adminDto.Password ?? "Temp123!@#"), // Default password if not provided
+            CreatedAt = DateTime.UtcNow,
+            IsDeleted = false,
+            Role = adminDto.Role,
+            Status = adminDto.Status
+        };
+
+        await _userRepository.CreateAsync(user);
+
+        // 4. Optional: Send notification to user that account was created by Admin
+        await _emailService.SendWelcomeEmailAsync(user.Email, user.DisplayName ?? user.FirstName);
 
         return MapToResponse(user);
     }
 
     public async Task<UserResponseDto> UpdateAsync(string userId, UserUpdateDto updateDto)
     {
-        // 1. Fetch existing user
         var user = await _userRepository.GetByIdAsync(userId);
         if (user == null || user.IsDeleted)
             throw new Exception("User not found.");
 
-        // 2. Set the UserId for validation context
         updateDto.UserId = userId;
 
-        // 3. Run all applicable validators
         foreach (var validator in _validators)
         {
             await validator.ValidateAsync(updateDto);
         }
 
-        // 4. Update fields (preserving Email, Password, IsDeleted)
         user.FirstName = updateDto.FirstName;
         user.LastName = updateDto.LastName;
         user.DisplayName = updateDto.DisplayName ?? $"{updateDto.FirstName} {updateDto.LastName}";
@@ -78,6 +130,30 @@ public class UserService : IUserService
         await _userRepository.UpdateAsync(userId, user);
 
         return MapToResponse(user);
+    }
+
+    public async Task<UserResponseDto> UpdateUserStatusAsync(string userId, UserStatus status)
+    {
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null || user.IsDeleted)
+            throw new Exception("User not found.");
+
+        user.Status = status;
+        await _userRepository.UpdateAsync(userId, user);
+
+        return MapToResponse(user);
+    }
+
+    public async Task<IEnumerable<UserResponseDto>> GetUsersAsync(UserRole? role = null, UserStatus? status = null)
+    {
+        var users = await _userRepository.GetAllAsync();
+        
+        var query = users.Where(u => !u.IsDeleted);
+        
+        if (role.HasValue) query = query.Where(u => u.Role == role.Value);
+        if (status.HasValue) query = query.Where(u => u.Status == status.Value);
+
+        return query.Select(MapToResponse);
     }
 
     private UserResponseDto MapToResponse(ApplicationUser user)

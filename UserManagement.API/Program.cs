@@ -2,6 +2,7 @@ using MongoDB.Driver;
 using UserManagement.Repository;
 using UserManagement.Service;
 using UserManagement.Service.Validators;
+using UserManagement.Service.Infrastructure;
 using UserManagement.Shared.DTOs;
 using UserManagement.Shared.Interfaces;
 using UserManagement.Shared.Entities;
@@ -12,6 +13,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Configure SMTP Settings
+builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
 
 // Configure MongoDB
 var mongoClient = new MongoClient(builder.Configuration.GetConnectionString("MongoDb"));
@@ -29,7 +33,10 @@ builder.Services.AddScoped<IValidator<IUserValidationData>, EmailUniquenessValid
 builder.Services.AddScoped<IValidator<IUserValidationData>, PhoneUniquenessValidator>();
 builder.Services.AddScoped<IValidator<IUserValidationData>, PasswordValidator>();
 
-// Dependency Injection - Service
+// Dependency Injection - Email Service
+builder.Services.AddScoped<IEmailService, EmailService>();
+
+// Dependency Injection - User Service
 builder.Services.AddScoped<IUserService, UserService>();
 
 var app = builder.Build();
